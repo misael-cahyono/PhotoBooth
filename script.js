@@ -6,11 +6,9 @@ const cameraStatus = document.getElementById('cameraStatus');
 const retryCameraBtn = document.getElementById('retryCameraBtn');
 const countdownOverlay = document.getElementById('countdownOverlay');
 const flashOverlay = document.getElementById('flashOverlay');
-const stripProgress = document.getElementById('stripProgress');
+const shotProgress = document.getElementById('shotProgress');
 const emptyState = document.getElementById('emptyState');
 
-const modeSingleBtn = document.getElementById('modeSingleBtn');
-const modeStripBtn = document.getElementById('modeStripBtn');
 const switchCameraBtn = document.getElementById('switchCameraBtn');
 const captureBtn = document.getElementById('captureBtn');
 const timerToggleBtn = document.getElementById('timerToggleBtn');
@@ -20,12 +18,63 @@ const resetBtn = document.getElementById('resetBtn');
 let stream = null;
 let facingMode = 'user'; // 'user' (depan) atau 'environment' (belakang)
 let currentFilter = 'none';
-let currentFrameColor = '#ffffff';
-let currentFrameText = '#1f2937';
-let mode = 'single'; // 'single' atau 'strip'
+let currentLayout = 'single'; // 'single' | 'strip' | 'grid'
+let currentTemplate = 'clean-white';
 let useTimer = true;
 let capturedShots = [];
 let isCapturing = false;
+
+// Definisi 6 Template & Hiasan
+const TEMPLATES = {
+  'clean-white': {
+    bg: '#ffffff',
+    border: '#e2e8f0',
+    text: '#1f2937',
+    accent: '#cbd5e1',
+    label: 'SnapCeria',
+    decorations: []
+  },
+  'pastel-cute': {
+    bg: '#ffe4e6',
+    border: '#fda4af',
+    text: '#9f1239',
+    accent: '#fb7185',
+    label: 'SnapCeria ♡',
+    decorations: ['💖', '⭐', '🌸', '✨', '☁️', '🎀']
+  },
+  'kawaii-pop': {
+    bg: '#fef3c7',
+    border: '#fbbf24',
+    text: '#92400e',
+    accent: '#f59e0b',
+    label: 'KAWAII POP!',
+    decorations: ['🍓', '🌈', '✨', '🍭', '⭐', '💫']
+  },
+  'editorial-minimal': {
+    bg: '#f8fafc',
+    border: '#0f172a',
+    text: '#0f172a',
+    accent: '#64748b',
+    label: 'SNAPCERIA STUDIO',
+    decorations: []
+  },
+  'street-y2k': {
+    bg: '#e0e7ff',
+    border: '#4338ca',
+    text: '#1e1b4b',
+    accent: '#4f46e5',
+    label: 'Y2K // SNAPCERIA',
+    decorations: ['⚡', '✦', '💿', '★', '✦', '⚡']
+  },
+  'neon-night': {
+    bg: '#0f172a',
+    border: '#22d3ee',
+    text: '#f8fafc',
+    accent: '#ec4899',
+    label: 'SNAPCERIA NIGHT',
+    decorations: ['✦', '✨', '☾', '★', '✦', '⚡']
+  }
+};
 
 // 1. Memulai Kamera
 async function startCamera() {
@@ -65,19 +114,14 @@ switchCameraBtn.addEventListener('click', () => {
   startCamera();
 });
 
-// 3. Mode 1 Foto vs Strip 3 Foto
-modeSingleBtn.addEventListener('click', () => {
-  if (isCapturing) return;
-  mode = 'single';
-  modeSingleBtn.classList.add('active');
-  modeStripBtn.classList.remove('active');
-});
-
-modeStripBtn.addEventListener('click', () => {
-  if (isCapturing) return;
-  mode = 'strip';
-  modeStripBtn.classList.add('active');
-  modeSingleBtn.classList.remove('active');
+// 3. Pilihan Tata Letak (1 Foto / Strip 3 Foto / Grid 2x2)
+document.querySelectorAll('.layout-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (isCapturing) return;
+    document.querySelectorAll('.layout-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentLayout = btn.dataset.layout;
+  });
 });
 
 // 4. Toggle Timer 3 Detik
@@ -87,7 +131,7 @@ timerToggleBtn.addEventListener('click', () => {
   timerToggleBtn.textContent = useTimer ? '⏱️ 3 Detik' : '⏱️ Tanpa Timer';
 });
 
-// 5. Filter Warna
+// 5. Pilihan Filter Warna (11 Filter)
 document.querySelectorAll('#filterChips .chip').forEach((chip) => {
   chip.addEventListener('click', () => {
     document.querySelectorAll('#filterChips .chip').forEach((c) => c.classList.remove('active'));
@@ -97,13 +141,12 @@ document.querySelectorAll('#filterChips .chip').forEach((chip) => {
   });
 });
 
-// 6. Pilihan Warna Bingkai
-document.querySelectorAll('#frameSwatches .swatch').forEach((swatch) => {
-  swatch.addEventListener('click', () => {
-    document.querySelectorAll('#frameSwatches .swatch').forEach((s) => s.classList.remove('active'));
-    swatch.classList.add('active');
-    currentFrameColor = swatch.dataset.frame;
-    currentFrameText = swatch.dataset.text;
+// 6. Pilihan Template & Hiasan
+document.querySelectorAll('#templateGrid .template-card').forEach((card) => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('#templateGrid .template-card').forEach((c) => c.classList.remove('active'));
+    card.classList.add('active');
+    currentTemplate = card.dataset.template;
     if (capturedShots.length > 0) {
       renderResult();
     }
@@ -154,6 +197,13 @@ function snapFrame() {
   return tempCanvas;
 }
 
+// Helper: Jumlah foto sesuai layout
+function getShotCount() {
+  if (currentLayout === 'strip') return 3;
+  if (currentLayout === 'grid') return 4;
+  return 1;
+}
+
 // 7. Tombol Ambil Foto
 captureBtn.addEventListener('click', async () => {
   if (isCapturing || !stream) return;
@@ -161,12 +211,12 @@ captureBtn.addEventListener('click', async () => {
   captureBtn.disabled = true;
   capturedShots = [];
 
-  const totalShots = mode === 'strip' ? 3 : 1;
+  const totalShots = getShotCount();
 
   for (let i = 0; i < totalShots; i++) {
     if (totalShots > 1) {
-      stripProgress.textContent = `Foto ${i + 1} dari ${totalShots}`;
-      stripProgress.classList.remove('hidden');
+      shotProgress.textContent = `Foto ${i + 1} dari ${totalShots}`;
+      shotProgress.classList.remove('hidden');
     }
 
     if (useTimer) {
@@ -181,41 +231,117 @@ captureBtn.addEventListener('click', async () => {
     }
   }
 
-  stripProgress.classList.add('hidden');
+  shotProgress.classList.add('hidden');
   renderResult();
   isCapturing = false;
   captureBtn.disabled = false;
 });
 
-// 8. Menggambar Hasil Akhir ke Canvas dengan Bingkai
+// Helper: Gambar hiasan sudut & tepi di canvas
+function drawDecorations(totalW, totalH, tpl) {
+  // Border bingkai utama
+  ctx.save();
+  ctx.strokeStyle = tpl.border;
+  ctx.lineWidth = currentTemplate === 'neon-night' ? 8 : 6;
+  ctx.strokeRect(12, 12, totalW - 24, totalH - 24);
+  ctx.restore();
+
+  // Aksen khusus Neon / Editorial
+  if (currentTemplate === 'neon-night') {
+    ctx.save();
+    ctx.strokeStyle = tpl.accent;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(22, 22, totalW - 44, totalH - 44);
+    ctx.restore();
+  }
+
+  if (currentTemplate === 'editorial-minimal') {
+    ctx.save();
+    ctx.fillStyle = tpl.accent;
+    ctx.fillRect(36, totalH - 72, totalW - 72, 1.5);
+    ctx.restore();
+  }
+
+  // Gambar stiker emoji di sekitar bingkai jika template punya dekorasi
+  if (tpl.decorations && tpl.decorations.length > 0) {
+    ctx.save();
+    ctx.font = '32px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const positions = [
+      [34, 34],
+      [totalW - 34, 34],
+      [34, totalH - 34],
+      [totalW - 34, totalH - 34],
+      [totalW / 2 - 140, totalH - 38],
+      [totalW / 2 + 140, totalH - 38]
+    ];
+
+    positions.forEach(([x, y], idx) => {
+      const icon = tpl.decorations[idx % tpl.decorations.length];
+      ctx.fillText(icon, x, y);
+    });
+    ctx.restore();
+  }
+}
+
+// 8. Menggambar Hasil Akhir ke Canvas sesuai Layout & Template
 function renderResult() {
   if (capturedShots.length === 0) return;
 
-  const shotW = 640;
+  const tpl = TEMPLATES[currentTemplate] || TEMPLATES['clean-white'];
   const firstShot = capturedShots[0];
   const aspect = firstShot.height / firstShot.width;
-  const shotH = Math.round(shotW * aspect);
-  const pad = 28;
+
+  const pad = 34;
   const gap = 20;
-  const footerH = 68;
+  const footerH = 78;
 
-  const totalW = shotW + pad * 2;
-  const totalH = pad + capturedShots.length * shotH + (capturedShots.length - 1) * gap + footerH;
+  let totalW = 0;
+  let totalH = 0;
 
-  resultCanvas.width = totalW;
-  resultCanvas.height = totalH;
+  if (currentLayout === 'grid' && capturedShots.length >= 4) {
+    const shotW = 460;
+    const shotH = Math.round(shotW * aspect);
+    totalW = pad * 2 + shotW * 2 + gap;
+    totalH = pad + shotH * 2 + gap + footerH;
 
-  // Latar belakang bingkai
-  ctx.fillStyle = currentFrameColor;
-  ctx.fillRect(0, 0, totalW, totalH);
+    resultCanvas.width = totalW;
+    resultCanvas.height = totalH;
 
-  // Gambar setiap foto
-  capturedShots.forEach((shot, idx) => {
-    const y = pad + idx * (shotH + gap);
-    ctx.drawImage(shot, pad, y, shotW, shotH);
-  });
+    ctx.fillStyle = tpl.bg;
+    ctx.fillRect(0, 0, totalW, totalH);
 
-  // Teks label di bawah bingkai
+    for (let i = 0; i < 4; i++) {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = pad + col * (shotW + gap);
+      const y = pad + row * (shotH + gap);
+      ctx.drawImage(capturedShots[i], x, y, shotW, shotH);
+    }
+  } else {
+    const shotW = 640;
+    const shotH = Math.round(shotW * aspect);
+    totalW = shotW + pad * 2;
+    totalH = pad + capturedShots.length * shotH + (capturedShots.length - 1) * gap + footerH;
+
+    resultCanvas.width = totalW;
+    resultCanvas.height = totalH;
+
+    ctx.fillStyle = tpl.bg;
+    ctx.fillRect(0, 0, totalW, totalH);
+
+    capturedShots.forEach((shot, idx) => {
+      const y = pad + idx * (shotH + gap);
+      ctx.drawImage(shot, pad, y, shotW, shotH);
+    });
+  }
+
+  // Gambar bingkai & stiker dekorasi
+  drawDecorations(totalW, totalH, tpl);
+
+  // Teks label + tanggal di bawah bingkai
   const now = new Date();
   const dateStr = now.toLocaleDateString('id-ID', {
     day: 'numeric',
@@ -223,10 +349,10 @@ function renderResult() {
     year: 'numeric'
   });
 
-  ctx.fillStyle = currentFrameText;
+  ctx.fillStyle = tpl.text;
   ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`SnapCeria • ${dateStr}`, totalW / 2, totalH - 26);
+  ctx.fillText(`${tpl.label} • ${dateStr}`, totalW / 2, totalH - 30);
 
   resultCanvas.classList.add('has-photo');
   emptyState.classList.add('hidden');
@@ -238,7 +364,7 @@ function renderResult() {
 downloadBtn.addEventListener('click', () => {
   if (capturedShots.length === 0) return;
   const link = document.createElement('a');
-  link.download = `SnapCeria-${Date.now()}.png`;
+  link.download = `SnapCeria-${currentTemplate}-${Date.now()}.png`;
   link.href = resultCanvas.toDataURL('image/png');
   link.click();
 });
