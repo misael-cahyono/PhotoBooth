@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SnapCeria — Photobooth Online</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-icon">📸</span>
+        <div>
+          <h1>SnapCeria</h1>
+          <p class="subtitle">Photobooth seru untuk semua umur</p>
+        </div>
+      </div>
+      <div class="mode-switch" role="group" aria-label="Pilih mode foto">
+        <button id="modeSingleBtn" class="mode-btn active" type="button">1 Foto</button>
+        <button id="modeStripBtn" class="mode-btn" type="button">Strip 3 Foto</button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <main class="main-grid">
+      <!-- Area Kamera -->
+      <section class="camera-card">
+        <div class="camera-wrapper" id="cameraWrapper">
+          <video id="video" autoplay playsinline muted></video>
+          <div id="countdownOverlay" class="countdown-overlay hidden">3</div>
+          <div id="flashOverlay" class="flash-overlay"></div>
+          <div id="cameraStatus" class="camera-status">
+            <p>Menyiapkan kamera…</p>
+            <button id="retryCameraBtn" class="btn btn-secondary hidden" type="button">Coba Izinkan Kamera</button>
+          </div>
+          <div id="stripProgress" class="strip-progress hidden">Foto 1 dari 3</div>
+        </div>
+
+        <!-- Pilihan Filter Cepat -->
+        <div class="control-group">
+          <span class="control-label">Filter Warna:</span>
+          <div class="chips" id="filterChips">
+            <button class="chip active" data-filter="none" type="button">Normal</button>
+            <button class="chip" data-filter="grayscale(100%)" type="button">Klasik B&amp;W</button>
+            <button class="chip" data-filter="sepia(80%)" type="button">Hangat</button>
+            <button class="chip" data-filter="brightness(1.12) saturate(1.3)" type="button">Ceria</button>
+            <button class="chip" data-filter="contrast(1.15) sepia(25%) hue-rotate(-10deg)" type="button">Retro</button>
+          </div>
+        </div>
+
+        <!-- Tombol Utama -->
+        <div class="camera-actions">
+          <button id="switchCameraBtn" class="btn btn-icon-text" type="button" title="Ganti kamera depan atau belakang">
+            🔄 Ganti Kamera
+          </button>
+          <button id="captureBtn" class="btn btn-primary btn-large" type="button">
+            📷 Ambil Foto
+          </button>
+          <button id="timerToggleBtn" class="btn btn-icon-text active" type="button" title="Aktifkan hitung mundur 3 detik">
+            ⏱️ 3 Detik
+          </button>
+        </div>
+      </section>
+
+      <!-- Area Hasil Foto -->
+      <section class="preview-card">
+        <h2 class="section-title">Hasil Foto Kamu</h2>
+
+        <div class="canvas-wrapper">
+          <canvas id="resultCanvas"></canvas>
+          <div id="emptyState" class="empty-state">
+            <span class="empty-icon">✨</span>
+            <p>Tekan tombol <strong>Ambil Foto</strong> untuk mulai berpose!</p>
+          </div>
+        </div>
+
+        <!-- Pilihan Bingkai -->
+        <div class="control-group">
+          <span class="control-label">Warna Bingkai:</span>
+          <div class="frame-swatches" id="frameSwatches">
+            <button class="swatch active" data-frame="#ffffff" data-text="#1f2937" style="background:#ffffff" title="Putih Klasik" type="button"></button>
+            <button class="swatch" data-frame="#1e293b" data-text="#f8fafc" style="background:#1e293b" title="Gelap Elegan" type="button"></button>
+            <button class="swatch" data-frame="#ffe4e6" data-text="#9f1239" style="background:#ffe4e6" title="Pastel Pink" type="button"></button>
+            <button class="swatch" data-frame="#e0f2fe" data-text="#075985" style="background:#e0f2fe" title="Biru Langit" type="button"></button>
+            <button class="swatch" data-frame="#fef3c7" data-text="#92400e" style="background:#fef3c7" title="Kuning Ceria" type="button"></button>
+          </div>
+        </div>
+
+        <div class="preview-actions">
+          <button id="downloadBtn" class="btn btn-success btn-large" type="button" disabled>
+            ⬇️ Simpan Foto
+          </button>
+          <button id="resetBtn" class="btn btn-secondary" type="button" disabled>
+            🗑️ Ulangi
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>Semua foto diproses langsung di perangkatmu — aman &amp; tidak disimpan ke server.</p>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
