@@ -1,1 +1,44 @@
-
+[
+  {
+    "id": "kawaii-pink-bunny",
+    "name": "Kawaii Pink Bunny",
+    "badge": "Lucu",
+    "file": "templates/Kawaii Pink Bunny Photo Booth Frame.png",
+    "layout": "strip"
+  },
+  {
+    "id": "retro-special-day",
+    "name": "Retro Special Day",
+    "badge": "Kece",
+    "file": "templates/Retro Special Day Photobooth Template.png",
+    "layout": "strip"
+  },
+  {
+    "id": "vintage-1957-scrapbook",
+    "name": "Vintage 1957 Scrapbook",
+    "badge": "Kece",
+    "file": "templates/Vintage 1957 Scrapbook Photobooth Template.png",
+    "layout": "grid"
+  },
+  {
+    "id": "vintage-scrapbook-strip",
+    "name": "Vintage Scrapbook Strip",
+    "badge": "Kece",
+    "file": "templates/Vintage Scrapbook Photo Strip Template.png",
+    "layout": "strip"
+  },
+  {
+    "id": "biru-biru",
+    "name": "Biru Biru",
+    "badge": "Lucu",
+    "file": "templates/biru biru.png",
+    "layout": "single"
+  },
+  {
+    "id": "kece-foto",
+    "name": "Kece Foto",
+    "badge": "Kece",
+    "file": "templates/kece foto.png",
+    "layout": "single"
+  }
+]
