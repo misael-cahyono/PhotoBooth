@@ -15,7 +15,7 @@ const timerToggleBtn = document.getElementById('timerToggleBtn');
 const downloadBtn = document.getElementById('downloadBtn');
 const resetBtn = document.getElementById('resetBtn');
 
-// Elemen Pemilihan Template & Template PNG Sendiri
+// Elemen Pemilihan Template
 const templateSelect = document.getElementById('templateSelect');
 const customTemplateBox = document.getElementById('customTemplateBox');
 const customTemplateInput = document.getElementById('customTemplateInput');
@@ -31,13 +31,17 @@ let useTimer = true;
 let capturedShots = [];
 let isCapturing = false;
 
-// Menyimpan gambar template PNG sendiri yang sudah dimuat
+// Cache gambar PNG template yang sudah dimuat
+const loadedPngCache = {};
 let customTemplateImg = null;
 let customTemplateName = '';
 
-// Definisi 6 Template Bawaan
-const TEMPLATES = {
+// Template bawaan
+const BUILTIN_TEMPLATES = {
   'clean-white': {
+    id: 'clean-white',
+    name: 'Polos Putih (Simpel)',
+    group: 'Bawaan — Simpel & Lucu',
     bg: '#ffffff',
     border: '#e2e8f0',
     text: '#1f2937',
@@ -46,6 +50,9 @@ const TEMPLATES = {
     decorations: []
   },
   'pastel-cute': {
+    id: 'pastel-cute',
+    name: 'Pastel Hati & Bintang (Lucu)',
+    group: 'Bawaan — Simpel & Lucu',
     bg: '#ffe4e6',
     border: '#fda4af',
     text: '#9f1239',
@@ -54,6 +61,9 @@ const TEMPLATES = {
     decorations: ['💖', '⭐', '🌸', '✨', '☁️', '🎀']
   },
   'kawaii-pop': {
+    id: 'kawaii-pop',
+    name: 'Kawaii Ceria (Lucu)',
+    group: 'Bawaan — Simpel & Lucu',
     bg: '#fef3c7',
     border: '#fbbf24',
     text: '#92400e',
@@ -62,6 +72,9 @@ const TEMPLATES = {
     decorations: ['🍓', '🌈', '✨', '🍭', '⭐', '💫']
   },
   'editorial-minimal': {
+    id: 'editorial-minimal',
+    name: 'Editorial Minimal (Kece)',
+    group: 'Bawaan — Kece',
     bg: '#f8fafc',
     border: '#0f172a',
     text: '#0f172a',
@@ -70,6 +83,9 @@ const TEMPLATES = {
     decorations: []
   },
   'street-y2k': {
+    id: 'street-y2k',
+    name: 'Street Y2K (Kece)',
+    group: 'Bawaan — Kece',
     bg: '#e0e7ff',
     border: '#4338ca',
     text: '#1e1b4b',
@@ -78,6 +94,9 @@ const TEMPLATES = {
     decorations: ['⚡', '✦', '💿', '★', '✦', '⚡']
   },
   'neon-night': {
+    id: 'neon-night',
+    name: 'Neon Kece (Kece)',
+    group: 'Bawaan — Kece',
     bg: '#0f172a',
     border: '#22d3ee',
     text: '#f8fafc',
@@ -86,6 +105,117 @@ const TEMPLATES = {
     decorations: ['✦', '✨', '☾', '★', '✦', '⚡']
   }
 };
+
+// Menyimpan template dari templates.json
+let jsonTemplates = {};
+
+// Helper: Muat gambar ke cache
+function preloadImage(src) {
+  return new Promise((resolve, reject) => {
+    if (loadedPngCache[src]) {
+      resolve(loadedPngCache[src]);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      loadedPngCache[src] = img;
+      resolve(img);
+    };
+    img.onerror = () => reject(new Error(`Gagal memuat gambar: ${src}`));
+    img.src = encodeURI(src);
+  });
+}
+
+// Helper: Sinkronkan tombol layout aktif dengan nilai layout
+function setActiveLayout(layout) {
+  if (!['single', 'strip', 'grid'].includes(layout)) return;
+  currentLayout = layout;
+  document.querySelectorAll('.layout-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.layout === layout);
+  });
+}
+
+// Helper: Bangun ulang isi <select id="templateSelect">
+function rebuildTemplateDropdown() {
+  templateSelect.innerHTML = '';
+
+  const groups = {};
+  Object.values(BUILTIN_TEMPLATES).forEach((tpl) => {
+    if (!groups[tpl.group]) groups[tpl.group] = [];
+    groups[tpl.group].push(tpl);
+  });
+
+  Object.entries(groups).forEach(([groupLabel, items]) => {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = groupLabel;
+    items.forEach((tpl) => {
+      const opt = document.createElement('option');
+      opt.value = tpl.id;
+      opt.textContent = tpl.name;
+      optgroup.appendChild(opt);
+    });
+    templateSelect.appendChild(optgroup);
+  });
+
+  const jsonList = Object.values(jsonTemplates);
+  if (jsonList.length > 0) {
+    const customGroup = document.createElement('optgroup');
+    customGroup.label = 'Template Folder templates/';
+    jsonList.forEach((tpl) => {
+      const opt = document.createElement('option');
+      opt.value = `json:${tpl.id}`;
+      opt.textContent = tpl.badge ? `${tpl.name} (${tpl.badge})` : tpl.name;
+      customGroup.appendChild(opt);
+    });
+    templateSelect.appendChild(customGroup);
+  }
+
+  const manualGroup = document.createElement('optgroup');
+  manualGroup.label = 'Manual / Uji Coba';
+  const manualOpt = document.createElement('option');
+  manualOpt.value = 'custom-file';
+  manualOpt.textContent = 'Template PNG Sendiri (Ketik Nama File)…';
+  manualGroup.appendChild(manualOpt);
+  templateSelect.appendChild(manualGroup);
+
+  templateSelect.value = currentTemplate;
+}
+
+// Memuat daftar template dari templates/templates.json
+async function loadTemplatesFromJson() {
+  rebuildTemplateDropdown();
+
+  try {
+    const res = await fetch('templates/templates.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const list = await res.json();
+    if (!Array.isArray(list)) return;
+
+    jsonTemplates = {};
+    list.forEach((item, idx) => {
+      if (!item || !item.file) return;
+      const id = item.id || `tpl-${idx}`;
+      const filePath = item.file.startsWith('templates/')
+        ? item.file
+        : `templates/${item.file}`;
+
+      jsonTemplates[id] = {
+        id,
+        name: item.name || id,
+        badge: item.badge || '',
+        file: filePath,
+        layout: item.layout || null
+      };
+
+      // Preload gambar PNG di latar belakang agar siap saat dipilih
+      preloadImage(filePath).catch(() => {});
+    });
+
+    rebuildTemplateDropdown();
+  } catch (err) {
+    // Jika templates.json belum ada atau dibuka tanpa server, tetap gunakan template bawaan
+  }
+}
 
 // 1. Memulai Kamera
 async function startCamera() {
@@ -129,9 +259,7 @@ switchCameraBtn.addEventListener('click', () => {
 document.querySelectorAll('.layout-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     if (isCapturing) return;
-    document.querySelectorAll('.layout-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    currentLayout = btn.dataset.layout;
+    setActiveLayout(btn.dataset.layout);
   });
 });
 
@@ -152,21 +280,38 @@ document.querySelectorAll('#filterChips .chip').forEach((chip) => {
   });
 });
 
-// 6. Menu Pemilihan Template (Dropdown)
-templateSelect.addEventListener('change', () => {
+// 6. Menu Pemilihan Template
+templateSelect.addEventListener('change', async () => {
   currentTemplate = templateSelect.value;
 
   if (currentTemplate === 'custom-file') {
     customTemplateBox.classList.remove('hidden');
-  } else {
-    customTemplateBox.classList.add('hidden');
-    if (capturedShots.length > 0) {
-      renderResult();
+    return;
+  }
+
+  customTemplateBox.classList.add('hidden');
+
+  if (currentTemplate.startsWith('json:')) {
+    const tplId = currentTemplate.replace('json:', '');
+    const tplData = jsonTemplates[tplId];
+    if (tplData) {
+      if (tplData.layout && !isCapturing) {
+        setActiveLayout(tplData.layout);
+      }
+      try {
+        await preloadImage(tplData.file);
+      } catch (err) {
+        // Akan ditangani saat render
+      }
     }
+  }
+
+  if (capturedShots.length > 0) {
+    renderResult();
   }
 });
 
-// Helper: Muat file gambar PNG dari folder templates/
+// Helper: Muat file gambar PNG manual dari folder templates/
 function loadCustomTemplate(filename) {
   const cleanName = filename.trim();
   if (!cleanName) {
@@ -196,7 +341,7 @@ function loadCustomTemplate(filename) {
       `File "${filePath}" tidak ditemukan. Cek ejaan dan huruf besar/kecil di folder templates/.`;
     customTemplateStatus.className = 'helper-text error';
   };
-  img.src = filePath;
+  img.src = encodeURI(filePath);
 }
 
 applyCustomTemplateBtn.addEventListener('click', () => {
@@ -343,14 +488,28 @@ function drawDecorations(totalW, totalH, tpl) {
 function renderResult() {
   if (capturedShots.length === 0) return;
 
-  const isCustom = currentTemplate === 'custom-file' && customTemplateImg !== null;
-  const tpl = TEMPLATES[currentTemplate] || TEMPLATES['clean-white'];
+  let overlayImg = null;
+  let isPngOverlay = false;
+
+  if (currentTemplate === 'custom-file' && customTemplateImg) {
+    overlayImg = customTemplateImg;
+    isPngOverlay = true;
+  } else if (currentTemplate.startsWith('json:')) {
+    const tplId = currentTemplate.replace('json:', '');
+    const tplData = jsonTemplates[tplId];
+    if (tplData && loadedPngCache[tplData.file]) {
+      overlayImg = loadedPngCache[tplData.file];
+      isPngOverlay = true;
+    }
+  }
+
+  const tpl = BUILTIN_TEMPLATES[currentTemplate] || BUILTIN_TEMPLATES['clean-white'];
   const firstShot = capturedShots[0];
   const aspect = firstShot.height / firstShot.width;
 
   const pad = 34;
   const gap = 20;
-  const footerH = isCustom ? 34 : 78;
+  const footerH = isPngOverlay ? 34 : 78;
 
   let totalW = 0;
   let totalH = 0;
@@ -364,7 +523,7 @@ function renderResult() {
     resultCanvas.width = totalW;
     resultCanvas.height = totalH;
 
-    ctx.fillStyle = isCustom ? '#ffffff' : tpl.bg;
+    ctx.fillStyle = isPngOverlay ? '#ffffff' : tpl.bg;
     ctx.fillRect(0, 0, totalW, totalH);
 
     for (let i = 0; i < 4; i++) {
@@ -383,7 +542,7 @@ function renderResult() {
     resultCanvas.width = totalW;
     resultCanvas.height = totalH;
 
-    ctx.fillStyle = isCustom ? '#ffffff' : tpl.bg;
+    ctx.fillStyle = isPngOverlay ? '#ffffff' : tpl.bg;
     ctx.fillRect(0, 0, totalW, totalH);
 
     capturedShots.forEach((shot, idx) => {
@@ -392,9 +551,9 @@ function renderResult() {
     });
   }
 
-  // Jika memakai template PNG sendiri, tempel di lapisan paling atas
-  if (isCustom) {
-    ctx.drawImage(customTemplateImg, 0, 0, totalW, totalH);
+  // Tempel gambar PNG template di lapisan paling atas jika tersedia
+  if (isPngOverlay && overlayImg) {
+    ctx.drawImage(overlayImg, 0, 0, totalW, totalH);
   } else {
     drawDecorations(totalW, totalH, tpl);
 
@@ -423,7 +582,7 @@ downloadBtn.addEventListener('click', () => {
   const suffix =
     currentTemplate === 'custom-file' && customTemplateName
       ? customTemplateName.replace(/\.[^.]+$/, '')
-      : currentTemplate;
+      : currentTemplate.replace(/^json:/, '');
   const link = document.createElement('a');
   link.download = `SnapCeria-${suffix}-${Date.now()}.png`;
   link.href = resultCanvas.toDataURL('image/png');
@@ -441,4 +600,5 @@ resetBtn.addEventListener('click', () => {
 });
 
 // Jalankan saat halaman terbuka
+loadTemplatesFromJson();
 startCamera();
