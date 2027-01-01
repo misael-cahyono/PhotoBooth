@@ -15,6 +15,13 @@ const timerToggleBtn = document.getElementById('timerToggleBtn');
 const downloadBtn = document.getElementById('downloadBtn');
 const resetBtn = document.getElementById('resetBtn');
 
+// Elemen Pemilihan Template & Template PNG Sendiri
+const templateSelect = document.getElementById('templateSelect');
+const customTemplateBox = document.getElementById('customTemplateBox');
+const customTemplateInput = document.getElementById('customTemplateInput');
+const applyCustomTemplateBtn = document.getElementById('applyCustomTemplateBtn');
+const customTemplateStatus = document.getElementById('customTemplateStatus');
+
 let stream = null;
 let facingMode = 'user'; // 'user' (depan) atau 'environment' (belakang)
 let currentFilter = 'none';
@@ -24,7 +31,11 @@ let useTimer = true;
 let capturedShots = [];
 let isCapturing = false;
 
-// Definisi 6 Template & Hiasan
+// Menyimpan gambar template PNG sendiri yang sudah dimuat
+let customTemplateImg = null;
+let customTemplateName = '';
+
+// Definisi 6 Template Bawaan
 const TEMPLATES = {
   'clean-white': {
     bg: '#ffffff',
@@ -141,16 +152,61 @@ document.querySelectorAll('#filterChips .chip').forEach((chip) => {
   });
 });
 
-// 6. Pilihan Template & Hiasan
-document.querySelectorAll('#templateGrid .template-card').forEach((card) => {
-  card.addEventListener('click', () => {
-    document.querySelectorAll('#templateGrid .template-card').forEach((c) => c.classList.remove('active'));
-    card.classList.add('active');
-    currentTemplate = card.dataset.template;
+// 6. Menu Pemilihan Template (Dropdown)
+templateSelect.addEventListener('change', () => {
+  currentTemplate = templateSelect.value;
+
+  if (currentTemplate === 'custom-file') {
+    customTemplateBox.classList.remove('hidden');
+  } else {
+    customTemplateBox.classList.add('hidden');
     if (capturedShots.length > 0) {
       renderResult();
     }
-  });
+  }
+});
+
+// Helper: Muat file gambar PNG dari folder templates/
+function loadCustomTemplate(filename) {
+  const cleanName = filename.trim();
+  if (!cleanName) {
+    customTemplateStatus.textContent = 'Masukkan nama file PNG terlebih dahulu (contoh: frame-ultah.png).';
+    customTemplateStatus.className = 'helper-text error';
+    return;
+  }
+
+  const filePath = `templates/${cleanName}`;
+  customTemplateStatus.textContent = `Memuat ${filePath}…`;
+  customTemplateStatus.className = 'helper-text';
+
+  const img = new Image();
+  img.onload = () => {
+    customTemplateImg = img;
+    customTemplateName = cleanName;
+    customTemplateStatus.textContent = `Berhasil memuat "${cleanName}"!`;
+    customTemplateStatus.className = 'helper-text success';
+    if (capturedShots.length > 0) {
+      renderResult();
+    }
+  };
+  img.onerror = () => {
+    customTemplateImg = null;
+    customTemplateName = '';
+    customTemplateStatus.textContent =
+      `File "${filePath}" tidak ditemukan. Cek ejaan dan huruf besar/kecil di folder templates/.`;
+    customTemplateStatus.className = 'helper-text error';
+  };
+  img.src = filePath;
+}
+
+applyCustomTemplateBtn.addEventListener('click', () => {
+  loadCustomTemplate(customTemplateInput.value);
+});
+
+customTemplateInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    loadCustomTemplate(customTemplateInput.value);
+  }
 });
 
 // Helper: Hitung Mundur
@@ -237,16 +293,14 @@ captureBtn.addEventListener('click', async () => {
   captureBtn.disabled = false;
 });
 
-// Helper: Gambar hiasan sudut & tepi di canvas
+// Helper: Gambar hiasan sudut & tepi di canvas untuk template bawaan
 function drawDecorations(totalW, totalH, tpl) {
-  // Border bingkai utama
   ctx.save();
   ctx.strokeStyle = tpl.border;
   ctx.lineWidth = currentTemplate === 'neon-night' ? 8 : 6;
   ctx.strokeRect(12, 12, totalW - 24, totalH - 24);
   ctx.restore();
 
-  // Aksen khusus Neon / Editorial
   if (currentTemplate === 'neon-night') {
     ctx.save();
     ctx.strokeStyle = tpl.accent;
@@ -262,7 +316,6 @@ function drawDecorations(totalW, totalH, tpl) {
     ctx.restore();
   }
 
-  // Gambar stiker emoji di sekitar bingkai jika template punya dekorasi
   if (tpl.decorations && tpl.decorations.length > 0) {
     ctx.save();
     ctx.font = '32px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
@@ -290,13 +343,14 @@ function drawDecorations(totalW, totalH, tpl) {
 function renderResult() {
   if (capturedShots.length === 0) return;
 
+  const isCustom = currentTemplate === 'custom-file' && customTemplateImg !== null;
   const tpl = TEMPLATES[currentTemplate] || TEMPLATES['clean-white'];
   const firstShot = capturedShots[0];
   const aspect = firstShot.height / firstShot.width;
 
   const pad = 34;
   const gap = 20;
-  const footerH = 78;
+  const footerH = isCustom ? 34 : 78;
 
   let totalW = 0;
   let totalH = 0;
@@ -310,7 +364,7 @@ function renderResult() {
     resultCanvas.width = totalW;
     resultCanvas.height = totalH;
 
-    ctx.fillStyle = tpl.bg;
+    ctx.fillStyle = isCustom ? '#ffffff' : tpl.bg;
     ctx.fillRect(0, 0, totalW, totalH);
 
     for (let i = 0; i < 4; i++) {
@@ -329,7 +383,7 @@ function renderResult() {
     resultCanvas.width = totalW;
     resultCanvas.height = totalH;
 
-    ctx.fillStyle = tpl.bg;
+    ctx.fillStyle = isCustom ? '#ffffff' : tpl.bg;
     ctx.fillRect(0, 0, totalW, totalH);
 
     capturedShots.forEach((shot, idx) => {
@@ -338,21 +392,24 @@ function renderResult() {
     });
   }
 
-  // Gambar bingkai & stiker dekorasi
-  drawDecorations(totalW, totalH, tpl);
+  // Jika memakai template PNG sendiri, tempel di lapisan paling atas
+  if (isCustom) {
+    ctx.drawImage(customTemplateImg, 0, 0, totalW, totalH);
+  } else {
+    drawDecorations(totalW, totalH, tpl);
 
-  // Teks label + tanggal di bawah bingkai
-  const now = new Date();
-  const dateStr = now.toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  });
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
 
-  ctx.fillStyle = tpl.text;
-  ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(`${tpl.label} • ${dateStr}`, totalW / 2, totalH - 30);
+    ctx.fillStyle = tpl.text;
+    ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${tpl.label} • ${dateStr}`, totalW / 2, totalH - 30);
+  }
 
   resultCanvas.classList.add('has-photo');
   emptyState.classList.add('hidden');
@@ -363,8 +420,12 @@ function renderResult() {
 // 9. Simpan / Unduh Foto
 downloadBtn.addEventListener('click', () => {
   if (capturedShots.length === 0) return;
+  const suffix =
+    currentTemplate === 'custom-file' && customTemplateName
+      ? customTemplateName.replace(/\.[^.]+$/, '')
+      : currentTemplate;
   const link = document.createElement('a');
-  link.download = `SnapCeria-${currentTemplate}-${Date.now()}.png`;
+  link.download = `SnapCeria-${suffix}-${Date.now()}.png`;
   link.href = resultCanvas.toDataURL('image/png');
   link.click();
 });
