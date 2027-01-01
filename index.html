@@ -75,35 +75,46 @@
         </div>
       </section>
 
-      <!-- Area Template & Hasil Foto -->
+      <!-- Area Pemilihan Template & Hasil Foto -->
       <section class="preview-card">
         <div class="control-group">
-          <span class="control-label">Template &amp; Hiasan (Lucu – Kece):</span>
-          <div class="template-grid" id="templateGrid">
-            <button class="template-card active" data-template="clean-white" type="button">
-              <span class="template-badge">Simpel</span>
-              <strong>Polos Putih</strong>
-            </button>
-            <button class="template-card" data-template="pastel-cute" type="button">
-              <span class="template-badge cute">Lucu</span>
-              <strong>Pastel Hati &amp; Bintang</strong>
-            </button>
-            <button class="template-card" data-template="kawaii-pop" type="button">
-              <span class="template-badge cute">Lucu</span>
-              <strong>Kawaii Ceria</strong>
-            </button>
-            <button class="template-card" data-template="editorial-minimal" type="button">
-              <span class="template-badge cool">Kece</span>
-              <strong>Editorial Minimal</strong>
-            </button>
-            <button class="template-card" data-template="street-y2k" type="button">
-              <span class="template-badge cool">Kece</span>
-              <strong>Street Y2K</strong>
-            </button>
-            <button class="template-card" data-template="neon-night" type="button">
-              <span class="template-badge cool">Kece</span>
-              <strong>Neon Kece</strong>
-            </button>
+          <label for="templateSelect" class="control-label">Pilih Template:</label>
+          <select id="templateSelect" class="template-select">
+            <optgroup label="Bawaan — Simpel &amp; Lucu">
+              <option value="clean-white">Polos Putih (Simpel)</option>
+              <option value="pastel-cute">Pastel Hati &amp; Bintang (Lucu)</option>
+              <option value="kawaii-pop">Kawaii Ceria (Lucu)</option>
+            </optgroup>
+            <optgroup label="Bawaan — Kece">
+              <option value="editorial-minimal">Editorial Minimal (Kece)</option>
+              <option value="street-y2k">Street Y2K (Kece)</option>
+              <option value="neon-night">Neon Kece (Kece)</option>
+            </optgroup>
+            <optgroup label="Template Sendiri (Folder templates/)">
+              <option value="custom-file">Template PNG Sendiri…</option>
+            </optgroup>
+          </select>
+
+          <!-- Input nama file PNG dari folder templates/ saat opsi Template Sendiri dipilih -->
+          <div id="customTemplateBox" class="custom-template-box hidden">
+            <label for="customTemplateInput" class="custom-label">
+              Nama file di folder <code>templates/</code>:
+            </label>
+            <div class="custom-input-row">
+              <input
+                id="customTemplateInput"
+                type="text"
+                class="text-input"
+                placeholder="contoh: frame-ultah.png"
+                autocomplete="off"
+              />
+              <button id="applyCustomTemplateBtn" class="btn btn-secondary btn-small" type="button">
+                Pakai
+              </button>
+            </div>
+            <p id="customTemplateStatus" class="helper-text">
+              Pastikan file PNG transparan sudah di-upload ke folder <code>templates/</code> di GitHub.
+            </p>
           </div>
         </div>
 
@@ -113,7 +124,7 @@
           <canvas id="resultCanvas"></canvas>
           <div id="emptyState" class="empty-state">
             <span class="empty-icon">✨</span>
-            <p>Pilih gaya template lalu tekan <strong>Ambil Foto</strong> untuk mulai berpose!</p>
+            <p>Pilih template lalu tekan <strong>Ambil Foto</strong> untuk mulai berpose!</p>
           </div>
         </div>
 
